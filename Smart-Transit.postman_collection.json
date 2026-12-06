@@ -1,0 +1,145 @@
+{
+  "info": {
+    "name": "Smart Transit QR Ticketing",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "booking_id",
+      "value": ""
+    },
+    {
+      "key": "ticket_id",
+      "value": ""
+    },
+    {
+      "key": "validation_id",
+      "value": ""
+    },
+    {
+      "key": "secret",
+      "value": "change-me-shared-secret"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Create booking",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:8001/api/bookings/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"passenger_name\": \"Amine B\",\n  \"departure\": \"Algiers\",\n  \"destination\": \"Oran\",\n  \"travel_date\": \"2030-01-15\"\n}"
+        }
+      }
+    },
+    {
+      "name": "2. List bookings",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8001/api/bookings/"
+      }
+    },
+    {
+      "name": "3. Get booking",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8001/api/bookings/{{booking_id}}/"
+      }
+    },
+    {
+      "name": "4. Get ticket",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8001/api/tickets/{{ticket_id}}/"
+      }
+    },
+    {
+      "name": "5. Get ticket QR",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8001/api/tickets/{{ticket_id}}/qr/"
+      }
+    },
+    {
+      "name": "6. Cancel ticket",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://127.0.0.1:8001/api/tickets/{{ticket_id}}/cancel/"
+      }
+    },
+    {
+      "name": "7. Internal consume (needs secret)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Service-Secret",
+            "value": "{{secret}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:8001/api/internal/tickets/consume/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ticket_id\": \"{{ticket_id}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "8. Validate ticket",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:8002/api/validate/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ticket_id\": \"{{ticket_id}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "9. List validations",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8002/api/validations/"
+      }
+    },
+    {
+      "name": "10. Validation detail",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8002/api/validations/{{validation_id}}/"
+      }
+    },
+    {
+      "name": "11. Validation stats",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8002/api/validations/stats/"
+      }
+    }
+  ]
+}
