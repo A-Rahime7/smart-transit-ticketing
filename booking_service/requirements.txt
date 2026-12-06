@@ -5,3 +5,4 @@ qrcode>=7.4
 Pillow>=10.0
 python-dotenv>=1.0
 psycopg2-binary
+gunicorn>=22,<24
