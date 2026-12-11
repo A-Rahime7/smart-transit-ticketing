@@ -30,6 +30,9 @@ spec:
         - name: booking
           image: transit-booking:local
           imagePullPolicy: IfNotPresent
+          command: ["sh", "-c"]
+          args:
+            - python manage.py migrate && gunicorn booking_project.wsgi:application --bind 0.0.0.0:8001
           ports:
             - containerPort: 8001
           envFrom:
