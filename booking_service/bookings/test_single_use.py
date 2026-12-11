@@ -1,7 +1,7 @@
 import threading
 
 from django.db import connections
-from django.test import TransactionTestCase, override_settings
+from django.test import TransactionTestCase, override_settings, skipUnlessDBFeature
 from rest_framework.test import APIClient
 
 from .models import Booking, Ticket
@@ -36,6 +36,7 @@ class SingleUseTicketTests(TransactionTestCase):
     def test_unknown_ticket_is_404(self):
         self.assertEqual(self.consume("TICKET-DOESNOTEXIST").status_code, 404)
 
+    @skipUnlessDBFeature("has_select_for_update")
     def test_concurrent_consume_only_one_succeeds(self):
         results = []
 
