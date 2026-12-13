@@ -60,6 +60,8 @@ services:
     networks:
       - transit-network
 
+    volumes:
+      - media_data:/app/media
   # Validation Service
   validation-service:
     build:
@@ -100,6 +102,7 @@ services:
 
 volumes:
   postgres_data:
+  media_data:
 
 networks:
   transit-network:
