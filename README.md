@@ -19,7 +19,6 @@ The project uses PostgreSQL with two separate databases: `booking_db` and `valid
 - GitHub
 - Postman
 
-
 ## 3. Run the Application with Docker
 
 Prerequisite: Docker Desktop installed and running.
@@ -61,35 +60,106 @@ Import `Smart-Transit.postman_collection.json` into Postman to test the applicat
 
 One PostgreSQL 16 server with one database per service (`booking_db`, `validation_db`). The databases are created by `db/init.sql` on the first start with an empty volume. The tables are created by Django migrations, which run when each service container starts.
 
-| Variable | Docker Compose | Kubernetes |
-|---|---|---|
-| DB_HOST | `db` | `postgres` (ConfigMap `transit-config`) |
-| DB_PORT | `5432` | `5432` (ConfigMap) |
-| DB_NAME | `booking_db` / `validation_db` | same, set in each Deployment |
-| DB_USER | from `.env` | `postgres` (ConfigMap) |
-| DB_PASSWORD | from `.env` | Secret `transit-secret` |
+| Variable    | Docker Compose                 | Kubernetes                              |
+| ----------- | ------------------------------ | --------------------------------------- |
+| DB_HOST     | `db`                           | `postgres` (ConfigMap `transit-config`) |
+| DB_PORT     | `5432`                         | `5432` (ConfigMap)                      |
+| DB_NAME     | `booking_db` / `validation_db` | same, set in each Deployment            |
+| DB_USER     | from `.env`                    | `postgres` (ConfigMap)                  |
+| DB_PASSWORD | from `.env`                    | Secret `transit-secret`                 |
 
 Tables: `bookings_booking` and `bookings_ticket` in `booking_db`; `validations_validation` in `validation_db`.
 
 ### Single-use ticket rule
+
 The Booking Service owns the ticket status. The internal endpoint `POST /api/internal/tickets/consume/` locks the ticket row (`select_for_update`) and then runs an atomic conditional update (`VALID` to `USED`). If several validations arrive at the same time, only one succeeds and the others receive `409 ALREADY_USED`.
 
 ### Persistence
-| Data | Docker Compose | Kubernetes |
-|---|---|---|
-| PostgreSQL data | volume `postgres_data` | PVC `postgres-pvc` |
-| QR images (`/app/media`) | volume `media_data` | PVC `booking-media-pvc` |
+
+| Data                     | Docker Compose         | Kubernetes              |
+| ------------------------ | ---------------------- | ----------------------- |
+| PostgreSQL data          | volume `postgres_data` | PVC `postgres-pvc`      |
+| QR images (`/app/media`) | volume `media_data`    | PVC `booking-media-pvc` |
 
 Check: insert a row, run `docker compose down` then `docker compose up -d`, and the row is still there. `docker compose down -v` deletes the volumes. The database password is fixed when the volume is first created: after changing `DB_PASSWORD` in `.env`, run `docker compose down -v`.
 
 ### Tests
+
 `py manage.py test bookings` runs the single-use tests on PostgreSQL, including a concurrency test with 5 simultaneous requests. Jenkins runs the tests on SQLite (`settings_test.py`), where the concurrency test is skipped because SQLite ignores row locks.
 
 ### Kubernetes secret
+
 Create it once before deploying: `kubectl create secret generic transit-secret -n transit --from-literal=DB_PASSWORD=<password> --from-literal=SECRET_KEY=<key> --from-literal=SERVICE_TO_SERVICE_SECRET=<secret>`
 
 ## 8. Team Responsibilities
 
-| Member | Role | Main contributions |
-|---|---|---|
-| Abdelhak Boudissa | Database and Storage Engineer | PostgreSQL databases and init.sql, Django database settings through environment variables, migrations, single-use rule tests, persistence (volumes and PVCs) |
+| Member            | Role                               | Main contributions                                                                                                                                               |
+| ----------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Abdelhak Boudissa | Database and Storage Engineer      | PostgreSQL databases and init.sql, Django database settings through environment variables, migrations, single-use rule tests, persistence (volumes and PVCs)     |
+| Dehaci Abderahim  | Kubernetes and Monitoring Engineer | k3d cluster, Kubernetes manifests (namespace, ConfigMap, Secret, PostgreSQL with PVC, booking, validation, ingress), scaling, pod recovery and persistence tests |
+
+## 9. Kubernetes Deployment
+
+The application runs on **k3s through k3d** (a lightweight one-node cluster that runs in Docker), in the namespace `transit`.
+
+```text
+Browser -> Traefik ingress (port 8081) -+-> booking-service (8001)    -> PostgreSQL (booking_db)
+                                        |        ^
+                                        |        | HTTP (X-Service-Secret)
+                                        +-> validation-service (8002) -> PostgreSQL (validation_db)
+```
+
+### Manifests (`k8s/`)
+
+| File                 | Content                                                                                                   |
+| -------------------- | --------------------------------------------------------------------------------------------------------- |
+| `00-namespace.yaml`  | Namespace `transit`                                                                                       |
+| `01-configmap.yaml`  | Non-sensitive settings (`DB_HOST`, `DB_PORT`, `DB_USER`, `DEBUG`, `ALLOWED_HOSTS`, `BOOKING_SERVICE_URL`) |
+| `02-postgres.yaml`   | PostgreSQL 16 Deployment, Service `postgres`, PVC `postgres-pvc` (1 Gi), `init.sql` ConfigMap             |
+| `03-booking.yaml`    | Booking Deployment, Service `booking-service`, PVC `booking-media-pvc` for the QR images                  |
+| `04-validation.yaml` | Validation Deployment and Service `validation-service`                                                    |
+| `05-ingress.yaml`    | Ingress: `booking.localhost` and `validation.localhost`                                                   |
+
+The Secret `transit-secret` (`DB_PASSWORD`, `SECRET_KEY`, `SERVICE_TO_SERVICE_SECRET`) is **never committed**: it is created with `kubectl create secret` (see section 7).
+
+### Deploy from scratch
+
+Prerequisites: Docker Desktop, `k3d` and `kubectl`.
+
+```powershell
+k3d cluster create transit --servers 1 --agents 0 -p "8081:80@loadbalancer"
+kubectl apply -f k8s/00-namespace.yaml -f k8s/01-configmap.yaml
+kubectl create secret generic transit-secret -n transit --from-literal=DB_PASSWORD=<password> --from-literal=SECRET_KEY=<key> --from-literal=SERVICE_TO_SERVICE_SECRET=<secret>
+kubectl apply -f k8s/02-postgres.yaml
+kubectl rollout status deployment/postgres -n transit
+kubectl apply -f k8s/03-booking.yaml -f k8s/04-validation.yaml -f k8s/05-ingress.yaml
+kubectl get pods,svc,ingress,pvc -n transit
+```
+
+The Deployments pull the images `ouassimmendil/transit-booking` and `ouassimmendil/transit-validation` from Docker Hub. Each container runs `python manage.py migrate` and then starts gunicorn, so the tables are created automatically. The readiness probes use `/api/docs/`.
+
+### Access
+
+- Booking: http://booking.localhost:8081/api/docs/
+- Validation: http://validation.localhost:8081/api/docs/
+
+Browsers resolve `*.localhost` by themselves. With `curl.exe` on Windows, add `--resolve booking.localhost:8081:127.0.0.1`.
+
+### Operations demonstrated
+
+```powershell
+# Scale the stateless service to 2 replicas
+kubectl scale deployment validation --replicas=2 -n transit
+
+# Logs of both replicas
+kubectl logs -n transit -l app=validation --prefix --tail=6
+
+# Pod recovery: delete a pod, Kubernetes creates a new one
+kubectl delete pod <validation-pod-name> -n transit --wait=false
+kubectl get pods -n transit
+
+# Persistence: delete the database pod, the bookings are still there
+kubectl delete pod <postgres-pod-name> -n transit --wait=false
+```
+
+Only `validation` is scaled: it is stateless. `booking` stays at one replica because its QR images are stored on a ReadWriteOnce volume.
