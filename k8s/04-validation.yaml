@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: validation
-          image: transit-validation:local
+          image: ouassimmendil/transit-validation:latest
           imagePullPolicy: IfNotPresent
           command: ["sh", "-c"]
           args:
