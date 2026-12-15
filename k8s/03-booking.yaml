@@ -28,7 +28,7 @@ spec:
     spec:
       containers:
         - name: booking
-          image: transit-booking:local
+          image: ouassimmendil/transit-booking:latest
           imagePullPolicy: IfNotPresent
           command: ["sh", "-c"]
           args:
