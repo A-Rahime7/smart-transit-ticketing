@@ -78,16 +78,18 @@ EOF
             }
         }
 
-        stage('Deploy') {
+                stage('Deploy') {
             steps {
-                 withCredentials([file(credentialsId: 'kubeconfig-transit', variable: 'KUBECONFIG')]) {
+                withCredentials([file(credentialsId: 'kubeconfig-transit', variable: 'KUBECONFIG')]) {
                     sh '''
                       kubectl set image deployment/booking booking=$DOCKERHUB_USER/transit-booking:$IMAGE_TAG -n transit
                       kubectl set image deployment/validation validation=$DOCKERHUB_USER/transit-validation:$IMAGE_TAG -n transit
                       kubectl rollout status deployment/booking -n transit --timeout=180s
                       kubectl rollout status deployment/validation -n transit --timeout=180s
                       kubectl get pods -n transit
-                    '''            }
+                    '''
+                }
+            }
         }
     }
 
