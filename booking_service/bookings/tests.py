@@ -6,3 +6,5 @@ class DocsTest(TestCase):
     def test_docs_available(self):
         r = APIClient().get("/api/docs/")
         self.assertEqual(r.status_code, 200)
+
+# CI/CD update demo
