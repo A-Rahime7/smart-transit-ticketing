@@ -102,11 +102,42 @@ Create it once before deploying: `kubectl create secret generic transit-secret -
 
 The application runs on **k3s through k3d** (a lightweight one-node cluster that runs in Docker), in the namespace `transit`.
 
-```text
-Browser -> Traefik ingress (port 8081) -+-> booking-service (8001)    -> PostgreSQL (booking_db)
-                                        |        ^
-                                        |        | HTTP (X-Service-Secret)
-                                        +-> validation-service (8002) -> PostgreSQL (validation_db)
+```mermaid
+flowchart TB
+  dev(["Developer<br/>git push / merge"]) --> gh["GitHub repository<br/>main, dev, feature branches"]
+  gh -->|"Jenkins polls main every 2 min"| jk
+
+  subgraph cicd ["CI/CD - Jenkins (Docker container) - Jenkinsfile stages"]
+    direction LR
+    jk["1 Checkout<br/>2 Build"] --> t["3 Test"] --> b["4 Build Docker<br/>images"] --> tg["5 Tag<br/>build no. + commit ID"] --> p["6 Push<br/>images"] --> d["7 Deploy<br/>kubectl set image"]
+  end
+
+  p --> hub[("Docker Hub<br/>transit-booking:TAG<br/>transit-validation:TAG")]
+  d -->|"kubeconfig credential"| ing
+  hub -.->|"image pull"| bk
+  hub -.->|"image pull"| vl
+
+  user(["Passenger / Inspector<br/>browser or Postman"]) -->|"port 8081"| ing
+
+  subgraph k8s ["k3s cluster (k3d) - namespace transit"]
+    direction TB
+    ing["Traefik Ingress"]
+    bk["booking-service :8001<br/>1 replica"]
+    vl["validation-service :8002<br/>2 replicas"]
+    pg[("PostgreSQL :5432<br/>booking_db, validation_db")]
+    pv1[("PVC postgres-pvc")]
+    pv2[("PVC booking-media-pvc<br/>QR images")]
+    cfg["ConfigMap + Secret"]
+    ing -->|"booking.localhost"| bk
+    ing -->|"validation.localhost"| vl
+    vl -->|"HTTP + X-Service-Secret<br/>consume ticket"| bk
+    bk --> pg
+    vl --> pg
+    pg --- pv1
+    bk --- pv2
+    cfg -.-> bk
+    cfg -.-> vl
+  end
 ```
 
 ### Manifests (`k8s/`)
