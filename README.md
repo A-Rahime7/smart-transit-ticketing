@@ -50,7 +50,7 @@ docker compose down
 
 ## 5. Deployment
 
-The application is containerized using Docker Compose and deployed to Kubernetes. Jenkins automates the CI/CD pipeline.
+The application is containerized with Docker Compose and deployed to Kubernetes. Jenkins automates the CI/CD pipeline (see section 10).
 
 ## 6. API Testing
 
@@ -97,6 +97,7 @@ Create it once before deploying: `kubectl create secret generic transit-secret -
 | ----------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Abdelhak Boudissa | Database and Storage Engineer      | PostgreSQL databases and init.sql, Django database settings through environment variables, migrations, single-use rule tests, persistence (volumes and PVCs)     |
 | Dehaci Abderahim  | Kubernetes and Monitoring Engineer | k3d cluster, Kubernetes manifests (namespace, ConfigMap, Secret, PostgreSQL with PVC, booking, validation, ingress), scaling, pod recovery and persistence tests |
+| Mendil Mohamed Ouassim   | CI/CD Engineer                     | Jenkinsfile with 7 stages, automated tests (SQLite test settings), Docker Hub tagging and push, Jenkins credentials, automatic deployment to k3d with kubectl, failing-test and automatic-update demos |
 
 ## 9. Kubernetes Deployment
 
@@ -194,3 +195,38 @@ kubectl delete pod <postgres-pod-name> -n transit --wait=false
 ```
 
 Only `validation` is scaled: it is stateless. `booking` stays at one replica because its QR images are stored on a ReadWriteOnce volume.
+
+## 10. Jenkins CI/CD Pipeline
+
+### Setup
+- Jenkins runs in Docker on Windows (Docker Desktop + WSL2), custom image `jenkins-custom`
+  (`jenkins/jenkins:lts-jdk17` + Docker CLI + kubectl), port 8090, volume `jenkins_home`.
+- Jenkins is joined to the k3d network (`docker network connect k3d-transit jenkins`) and
+  reaches the cluster through a kubeconfig whose server is `https://k3d-transit-serverlb:6443`.
+- Plugins: Docker Pipeline, GitHub Integration, Pipeline Stage View.
+- Credentials are stored in Jenkins only, never in Git: `dockerhub-creds`
+  (Docker Hub username + access token) and `kubeconfig-transit` (Secret file).
+
+### Trigger
+Poll SCM every ~2 minutes (`H/2 * * * *`) on `main`. Jenkins runs on localhost, so GitHub
+webhooks cannot reach it.
+
+### Stages (Jenkinsfile)
+1. **Checkout**: fetch the code from GitHub.
+2. **Build**: dependencies are installed inside Docker (see Test).
+3. **Test**: for each service, a temporary Python 3.12 image runs
+   `python manage.py test --settings=<project>.settings_test` (SQLite in memory).
+   A failing test stops the pipeline.
+4. **Build Docker Images**: `ouassimmendil/transit-booking` and `transit-validation`.
+5. **Tag Images**: unique tag `<BUILD_NUMBER>-<commit, 7 chars>`, plus `latest`.
+6. **Push Images**: `docker login` with `dockerhub-creds`, then push to Docker Hub.
+7. **Deploy**: `kubectl set image` with the unique tag on `booking` and `validation`
+   (namespace `transit`), then `kubectl rollout status`.
+
+### Demonstrations
+- Successful runs: builds #1, #4 and #6.
+- Failing test (branch `feature/failing-test-demo`, never merged): build #2 stopped at
+  Test, nothing was built, pushed or deployed.
+- Automatic update: build #5 started by itself after the merge to `main`; the booking
+  image changed from `4-757f9f6` to `5-b65d083`.
+- Fix delivered through the pipeline: build #6 deployed `6-de353bd` (QR media fix).
