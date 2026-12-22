@@ -93,11 +93,13 @@ Create it once before deploying: `kubectl create secret generic transit-secret -
 
 ## 8. Team Responsibilities
 
-| Member            | Role                               | Main contributions                                                                                                                                               |
-| ----------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Abdelhak Boudissa | Database and Storage Engineer      | PostgreSQL databases and init.sql, Django database settings through environment variables, migrations, single-use rule tests, persistence (volumes and PVCs)     |
-| Dehaci Abderahim  | Kubernetes and Monitoring Engineer | k3d cluster, Kubernetes manifests (namespace, ConfigMap, Secret, PostgreSQL with PVC, booking, validation, ingress), scaling, pod recovery and persistence tests |
-| Mendil Mohamed Ouassim   | CI/CD Engineer                     | Jenkinsfile with 7 stages, automated tests (SQLite test settings), Docker Hub tagging and push, Jenkins credentials, automatic deployment to k3d with kubectl, failing-test and automatic-update demos |
+| Member | Role | Main contributions |
+| --- | --- | --- |
+| Abdelhak Boudissa | Database and Storage Engineer | PostgreSQL databases and init.sql, Django database settings through environment variables, migrations, single-use rule tests, persistence (volumes and PVCs) |
+| Dehaci Abderahim | Kubernetes and Monitoring Engineer | k3d cluster, Kubernetes manifests (namespace, ConfigMap, Secret, PostgreSQL with PVC, booking, validation, ingress), scaling, pod recovery and persistence tests |
+| Mendil Mohamed Ouassim | CI/CD Engineer | Jenkinsfile with 7 stages, automated tests (SQLite test settings), Docker Hub tagging and push, Jenkins credentials, automatic deployment to k3d with kubectl, failing-test and automatic-update demos |
+| Abderrahmane Bouchareb | Backend Engineer | Booking service development, REST API endpoints, reservation business logic, health check endpoint, API testing |
+| Gherras Amira Aya | Docker Engineer | Dockerfiles for booking and validation services, Docker image building, Docker Compose configuration, container deployment and testing, inter-service communication testing |
 
 ## 9. Kubernetes Deployment
 
