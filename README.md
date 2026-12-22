@@ -50,7 +50,7 @@ docker compose down
 
 ## 5. Deployment
 
-The application is containerized using Docker Compose and deployed to Kubernetes. Jenkins automates the CI/CD pipeline.
+The application is containerized with Docker Compose and deployed to Kubernetes. Jenkins automates the CI/CD pipeline (see section 10).
 
 ## 6. API Testing
 
@@ -97,6 +97,7 @@ Create it once before deploying: `kubectl create secret generic transit-secret -
 | ----------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Abdelhak Boudissa | Database and Storage Engineer      | PostgreSQL databases and init.sql, Django database settings through environment variables, migrations, single-use rule tests, persistence (volumes and PVCs)     |
 | Dehaci Abderahim  | Kubernetes and Monitoring Engineer | k3d cluster, Kubernetes manifests (namespace, ConfigMap, Secret, PostgreSQL with PVC, booking, validation, ingress), scaling, pod recovery and persistence tests |
+| Mendil Mohamed Ouassim   | CI/CD Engineer                     | Jenkinsfile with 7 stages, automated tests (SQLite test settings), Docker Hub tagging and push, Jenkins credentials, automatic deployment to k3d with kubectl, failing-test and automatic-update demos |
 
 ## 9. Kubernetes Deployment
 
